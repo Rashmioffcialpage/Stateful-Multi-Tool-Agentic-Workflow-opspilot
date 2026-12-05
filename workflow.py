@@ -1,0 +1,227 @@
+from recovery import call_with_retry
+import json
+from typing import Any, TypedDict
+
+from langgraph.graph import END, START, StateGraph
+
+from schemas import Evidence, InvestigationPlan, InvestigationResult
+from timeline import compare_deployment, parse_time
+from tools import get_deployments, query_metrics, search_runbooks
+
+
+class InvestigationState(TypedDict, total=False):
+    service: str
+    goal: str
+    plan: dict[str, Any]
+    observations: dict[str, Any]
+    errors: list[str]
+    trace: list[str]
+    result: dict[str, Any]
+
+
+def plan_node(state: InvestigationState) -> dict:
+    # Fixed plan for initial integration; no LLM is used yet.
+    plan = InvestigationPlan(
+        service=state["service"],
+        steps=[
+            {"tool": "query_metrics", "reason": "Inspect service metrics."},
+            {"tool": "get_deployments", "reason": "Inspect deployment history."},
+            {"tool": "search_runbooks", "reason": "Find investigation guidance."},
+        ],
+    )
+    return {
+        "plan": plan.model_dump(),
+        "observations": {},
+        "errors": [],
+        "trace": ["planner:fixed_plan"],
+    }
+
+
+def execute_node(state: InvestigationState) -> dict:
+    plan = InvestigationPlan.model_validate(state["plan"])
+    observations = {}
+    errors = []
+    trace = list(state["trace"])
+
+    for step in plan.steps:
+        trace.append(f"tool:{step.tool}:started")
+        try:
+            if step.tool == "query_metrics":
+                value = query_metrics(plan.service).model_dump()
+            elif step.tool == "get_deployments":
+                deployments = call_with_retry(
+                    lambda: get_deployments(plan.service),
+                    max_attempts=3,
+                    on_retry=lambda attempt, error: trace.append(
+                        f"tool:get_deployments:retry_after_attempt:{attempt}:"
+                        f"{type(error).__name__}"
+                    ),
+                )
+                value = [item.model_dump() for item in deployments]
+            else:
+                value = search_runbooks(
+                    f"{plan.service} deployment errors"
+                )
+
+            observations[step.tool] = value
+            trace.append(f"tool:{step.tool}:succeeded")
+        except Exception as error:
+            errors.append(
+                f"{step.tool}: {type(error).__name__}: {error}"
+            )
+            trace.append(f"tool:{step.tool}:failed")
+
+    return {
+        "observations": observations,
+        "errors": errors,
+        "trace": trace,
+    }
+
+
+def verify_node(state: InvestigationState) -> dict:
+    observations = dict(state["observations"])
+    errors = list(state["errors"])
+    trace = list(state["trace"])
+    evidence = []
+
+    metrics = observations.get("query_metrics")
+    if metrics:
+        evidence.append(Evidence(
+            source="query_metrics",
+            finding=f"Found {metrics['observations']} metric observations.",
+        ))
+
+    deployments = observations.get("get_deployments", [])
+    active = [item for item in deployments if item["status"] == "active"]
+
+    comparison = None
+    if active:
+        try:
+            latest = max(
+                active,
+                key=lambda item: parse_time(item["deployed_at"]),
+            )
+            comparison = compare_deployment(
+                state["service"], latest["deployed_at"]
+            )
+            observations["deployment_comparison"] = comparison.model_dump()
+            evidence.append(Evidence(
+                source="get_deployments",
+                finding=(
+                    f"Active deployment {latest['deployment_id']} "
+                    f"at {latest['deployed_at']}."
+                ),
+            ))
+            evidence.append(Evidence(
+                source="query_metrics",
+                finding=(
+                    "Average error rate before deployment: "
+                    f"{comparison.before.average_error_rate:.1%}; "
+                    "at/after deployment: "
+                    f"{comparison.after.average_error_rate:.1%}."
+                ),
+            ))
+        except Exception as error:
+            errors.append(
+                f"deployment_comparison: {type(error).__name__}: {error}"
+            )
+
+    runbooks = observations.get("search_runbooks", [])
+    if runbooks:
+        evidence.append(Evidence(
+            source="search_runbooks",
+            finding="Matched runbooks: " + ", ".join(
+                item["id"] for item in runbooks
+            ),
+        ))
+
+    if errors:
+        status = "tool_failure"
+        summary = "Investigation incomplete because an evidence step failed."
+        action = "escalate"
+    elif comparison is None or not runbooks:
+        status = "insufficient_evidence"
+        summary = "More evidence is required before recommending a change."
+        action = "gather_more_evidence"
+    elif comparison.error_rate_change > 0:
+        status = "insufficient_evidence"
+        summary = (
+            "Errors increased after the deployment. This is a temporal "
+            "association; the cause has not been established."
+        )
+        action = "gather_more_evidence"
+    else:
+        status = "recommendation_ready"
+        summary = (
+            "Available observations do not show an increase in average "
+            "error rate after deployment. Continue monitoring."
+        )
+        action = "monitor"
+
+    limitations = [
+        "Fictional data; no production systems were inspected.",
+        "Dependency health has not been checked.",
+        "No corrective action was executed.",
+    ]
+    if comparison:
+        limitations.append(comparison.limitation)
+    limitations.extend(errors)
+
+    result = InvestigationResult(
+        service=state["service"],
+        status=status,
+        summary=summary,
+        evidence=evidence,
+        limitations=limitations,
+        recommended_action=action,
+    )
+    trace.append("verifier:completed")
+
+    return {
+        "observations": observations,
+        "errors": errors,
+        "trace": trace,
+        "result": result.model_dump(),
+    }
+
+
+
+def llm_plan_node(state: InvestigationState) -> dict:
+    from planner import generate_plan
+
+    plan = generate_plan(
+        state["service"],
+        state.get(
+            "goal",
+            "Investigate service errors and their possible relationship "
+            "to recent deployments. Recommend evidence-based next steps.",
+        ),
+    )
+    return {
+        "plan": plan.model_dump(),
+        "observations": {},
+        "errors": [],
+        "trace": ["planner:gemini:validated_plan"],
+    }
+
+
+def build_workflow(checkpointer=None, interrupt_before=None, use_llm=False):
+    builder = StateGraph(InvestigationState)
+    builder.add_node("planner", llm_plan_node if use_llm else plan_node)
+    builder.add_node("executor", execute_node)
+    builder.add_node("verifier", verify_node)
+    builder.add_edge(START, "planner")
+    builder.add_edge("planner", "executor")
+    builder.add_edge("executor", "verifier")
+    builder.add_edge("verifier", END)
+    return builder.compile(checkpointer=checkpointer, interrupt_before=interrupt_before)
+
+
+if __name__ == "__main__":
+    output = build_workflow().invoke({"service": "checkout"})
+    print(json.dumps(output["result"], indent=2))
+    print("\nExecution trace:")
+    for event in output["trace"]:
+        print(" -", event)
+    if output["errors"]:
+        raise SystemExit("Investigation finished with errors.")

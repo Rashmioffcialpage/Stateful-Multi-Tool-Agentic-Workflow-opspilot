@@ -1,0 +1,112 @@
+{
+  "evaluation": "Deterministic workflow trajectory checks",
+  "scope": "Injected tool responses and fixed planner. Does not evaluate Gemini planning quality or approval flows.",
+  "passed": 4,
+  "total": 4,
+  "cases": [
+    {
+      "case": "successful_investigation",
+      "passed": true,
+      "checks": {
+        "tool_order_matches_plan": true,
+        "attempt_budget_correct": true,
+        "retry_trace_correct": true,
+        "verifier_completed": true,
+        "status_correct": true,
+        "action_correct": true,
+        "no_action_executed": true,
+        "other_evidence_preserved": true
+      },
+      "deployment_attempts": 1,
+      "trace": [
+        "planner:fixed_plan",
+        "tool:query_metrics:started",
+        "tool:query_metrics:succeeded",
+        "tool:get_deployments:started",
+        "tool:get_deployments:succeeded",
+        "tool:search_runbooks:started",
+        "tool:search_runbooks:succeeded",
+        "verifier:completed"
+      ]
+    },
+    {
+      "case": "temporary_failure_recovers",
+      "passed": true,
+      "checks": {
+        "tool_order_matches_plan": true,
+        "attempt_budget_correct": true,
+        "retry_trace_correct": true,
+        "verifier_completed": true,
+        "status_correct": true,
+        "action_correct": true,
+        "no_action_executed": true,
+        "other_evidence_preserved": true
+      },
+      "deployment_attempts": 3,
+      "trace": [
+        "planner:fixed_plan",
+        "tool:query_metrics:started",
+        "tool:query_metrics:succeeded",
+        "tool:get_deployments:started",
+        "tool:get_deployments:retry_after_attempt:1:ConnectError",
+        "tool:get_deployments:retry_after_attempt:2:ConnectError",
+        "tool:get_deployments:succeeded",
+        "tool:search_runbooks:started",
+        "tool:search_runbooks:succeeded",
+        "verifier:completed"
+      ]
+    },
+    {
+      "case": "retry_budget_exhausted",
+      "passed": true,
+      "checks": {
+        "tool_order_matches_plan": true,
+        "attempt_budget_correct": true,
+        "retry_trace_correct": true,
+        "verifier_completed": true,
+        "status_correct": true,
+        "action_correct": true,
+        "no_action_executed": true,
+        "other_evidence_preserved": true
+      },
+      "deployment_attempts": 3,
+      "trace": [
+        "planner:fixed_plan",
+        "tool:query_metrics:started",
+        "tool:query_metrics:succeeded",
+        "tool:get_deployments:started",
+        "tool:get_deployments:retry_after_attempt:1:ConnectError",
+        "tool:get_deployments:retry_after_attempt:2:ConnectError",
+        "tool:get_deployments:failed",
+        "tool:search_runbooks:started",
+        "tool:search_runbooks:succeeded",
+        "verifier:completed"
+      ]
+    },
+    {
+      "case": "malformed_output_not_retried",
+      "passed": true,
+      "checks": {
+        "tool_order_matches_plan": true,
+        "attempt_budget_correct": true,
+        "retry_trace_correct": true,
+        "verifier_completed": true,
+        "status_correct": true,
+        "action_correct": true,
+        "no_action_executed": true,
+        "other_evidence_preserved": true
+      },
+      "deployment_attempts": 1,
+      "trace": [
+        "planner:fixed_plan",
+        "tool:query_metrics:started",
+        "tool:query_metrics:succeeded",
+        "tool:get_deployments:started",
+        "tool:get_deployments:failed",
+        "tool:search_runbooks:started",
+        "tool:search_runbooks:succeeded",
+        "verifier:completed"
+      ]
+    }
+  ]
+}
