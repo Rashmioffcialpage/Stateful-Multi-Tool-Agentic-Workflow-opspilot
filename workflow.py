@@ -1,3 +1,4 @@
+from followup import dependency_followup_node
 from recovery import call_with_retry
 import json
 from typing import Any, TypedDict
@@ -11,6 +12,7 @@ from tools import get_deployments, query_metrics, search_runbooks
 
 class InvestigationState(TypedDict, total=False):
     service: str
+    followup_attempts: int
     approval_request: dict[str, Any] | None
     approval_decision: str
     simulation_outcome: str
@@ -170,6 +172,44 @@ def verify_node(state: InvestigationState) -> dict:
         limitations.append(comparison.limitation)
     limitations.extend(errors)
 
+
+    if state.get("followup_attempts", 0):
+        limitations = [
+            item for item in limitations
+            if item != "Dependency health has not been checked."
+        ]
+        records = observations.get("get_dependency_health", [])
+        for item in records:
+            evidence.append(Evidence(
+                source="get_dependency_health",
+                finding=(
+                    f"{item['dependency']}: {item['status']} "
+                    f"at {item['observed_at']}. {item['detail']}"
+                ),
+            ))
+
+        if not errors:
+            status = "insufficient_evidence"
+            action = "escalate"
+            if any(
+                item["status"] in ("degraded", "unavailable")
+                for item in records
+            ):
+                summary = (
+                    "A dependency alert provides an alternative explanation "
+                    "for the incident. Escalate for investigation; deployment "
+                    "causation and rollback benefit remain unproven."
+                )
+            else:
+                summary = (
+                    "The dependency check did not establish a cause. "
+                    "The follow-up budget is exhausted; escalate."
+                )
+        limitations.append(
+            "Dependency observations are a fictional historical snapshot; "
+            "they do not establish root cause or current health."
+        )
+
     result = InvestigationResult(
         service=state["service"],
         status=status,
@@ -243,7 +283,7 @@ def approval_route(state: InvestigationState) -> str:
     return "approval" if state.get("approval_request") else "finish"
 
 
-def build_workflow(checkpointer=None, interrupt_before=None, use_llm=False, node_wrapper=None):
+def build_workflow(checkpointer=None, interrupt_before=None, use_llm=False, node_wrapper=None, enable_followup=False):
     wrap = node_wrapper or (lambda name, function: function)
     builder = StateGraph(InvestigationState)
     builder.add_node("planner", wrap("planner", llm_plan_node if use_llm else plan_node))
@@ -254,7 +294,25 @@ def build_workflow(checkpointer=None, interrupt_before=None, use_llm=False, node
     builder.add_edge("executor", "verifier")
     builder.add_node("approval_gate", approval_gate_node)
     builder.add_node("approval", approval_decision_node)
-    builder.add_edge("verifier", "approval_gate")
+    def route_after_verification(state):
+        needs_evidence = (
+            state["result"]["status"] == "insufficient_evidence"
+            and state["result"]["recommended_action"] == "gather_more_evidence"
+        )
+        if enable_followup and needs_evidence and state.get("followup_attempts", 0) < 1:
+            return "followup"
+        return "approval_gate"
+
+    builder.add_node(
+        "dependency_followup",
+        wrap("dependency_followup", dependency_followup_node),
+    )
+    builder.add_conditional_edges(
+        "verifier",
+        route_after_verification,
+        {"followup": "dependency_followup", "approval_gate": "approval_gate"},
+    )
+    builder.add_edge("dependency_followup", "verifier")
     builder.add_conditional_edges(
         "approval_gate",
         approval_route,

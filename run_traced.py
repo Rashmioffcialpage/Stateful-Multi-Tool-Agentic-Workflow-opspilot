@@ -59,6 +59,7 @@ def main():
                 graph = build_workflow(
                     checkpointer=saver,
                     use_llm=True,
+                    enable_followup=True,
                     node_wrapper=wrap_node,
                 )
                 output = graph.invoke(
