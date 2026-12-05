@@ -72,6 +72,19 @@ def main():
         else:
             print(json.dumps(result, indent=2))
 
+        request = state.get("approval_request")
+        if request and snapshot.next == ("approval",):
+            print("\nPENDING APPROVAL — simulation only:")
+            print(json.dumps(request, indent=2))
+            print(
+                "\nUse decide_investigation.py approve or reject "
+                f"--thread {thread_id}"
+            )
+
+        if state.get("approval_decision"):
+            print("\nApproval decision:", state["approval_decision"])
+            print("Outcome:", state.get("simulation_outcome"))
+
         print("\nSaved execution trace:")
         for event in state.get("trace", []):
             print(" -", event)

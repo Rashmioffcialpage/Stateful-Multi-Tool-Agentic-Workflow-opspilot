@@ -11,6 +11,9 @@ from tools import get_deployments, query_metrics, search_runbooks
 
 class InvestigationState(TypedDict, total=False):
     service: str
+    approval_request: dict[str, Any] | None
+    approval_decision: str
+    simulation_outcome: str
     goal: str
     plan: dict[str, Any]
     observations: dict[str, Any]
@@ -205,6 +208,41 @@ def llm_plan_node(state: InvestigationState) -> dict:
     }
 
 
+
+def approval_gate_node(state: InvestigationState) -> dict:
+    from approval_policy import build_rollback_request
+    from tools import Deployment
+
+    result = InvestigationResult.model_validate(state["result"])
+    deployments = [
+        Deployment.model_validate(item)
+        for item in state["observations"].get("get_deployments", [])
+    ]
+    request = build_rollback_request(result, deployments)
+    return {"approval_request": request}
+
+
+def approval_decision_node(state: InvestigationState) -> dict:
+    from langgraph.types import interrupt
+
+    decision = interrupt(state["approval_request"])
+    if decision not in ("approve", "reject"):
+        raise ValueError("Decision must be approve or reject.")
+
+    return {
+        "approval_decision": decision,
+        "simulation_outcome": (
+            "Approved simulation recorded; no deployment was changed."
+            if decision == "approve"
+            else "Rejected; no deployment was changed."
+        ),
+    }
+
+
+def approval_route(state: InvestigationState) -> str:
+    return "approval" if state.get("approval_request") else "finish"
+
+
 def build_workflow(checkpointer=None, interrupt_before=None, use_llm=False, node_wrapper=None):
     wrap = node_wrapper or (lambda name, function: function)
     builder = StateGraph(InvestigationState)
@@ -214,7 +252,15 @@ def build_workflow(checkpointer=None, interrupt_before=None, use_llm=False, node
     builder.add_edge(START, "planner")
     builder.add_edge("planner", "executor")
     builder.add_edge("executor", "verifier")
-    builder.add_edge("verifier", END)
+    builder.add_node("approval_gate", approval_gate_node)
+    builder.add_node("approval", approval_decision_node)
+    builder.add_edge("verifier", "approval_gate")
+    builder.add_conditional_edges(
+        "approval_gate",
+        approval_route,
+        {"approval": "approval", "finish": END},
+    )
+    builder.add_edge("approval", END)
     return builder.compile(checkpointer=checkpointer, interrupt_before=interrupt_before)
 
 

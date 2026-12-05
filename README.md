@@ -49,8 +49,7 @@ allow at most three attempts for temporary failures.
 The verifier does not gather additional evidence. Dependency health is
 not checked. Before/after timing does not establish causation.
 
-Approval is a separate simulated rollback exercise, not integrated
-remediation. Authentication and production deployment are not implemented.
+Rollback approval is integrated into the investigation graph; execution remains simulated. Authentication and production deployment are not implemented.
 
 Docker stores checkpoints in the opspilot-data volume.
 docker compose down retains data; adding -v deletes it.
@@ -71,3 +70,27 @@ LANGFUSE_SECRET_KEY in your local .env, then run:
 Keep the local mock API running on port 8010.
 This command calls Gemini and sends fictional investigation data
 to Langfuse. Token usage and cost tracking are not yet implemented.
+
+## Integrated investigation approval
+
+The investigation graph now checks rollback recommendations before
+creating an approval request.
+
+- Insufficient evidence and tool failures do not request rollback.
+- An eligible recommendation requires evidence and one active and one
+  previous deployment with different versions.
+- The graph pauses with SQLite-persisted state for approve/reject input.
+- Approval records a simulation only; no deployment changes occur.
+- Decisions are refused when no approval is pending.
+
+For an investigation with a pending request:
+
+    python decide_investigation.py approve --thread THREAD_ID
+
+Or:
+
+    python decide_investigation.py reject --thread THREAD_ID
+
+The current checkout scenario still recommends gathering more evidence.
+Eligible rollback paths are covered using synthetic test fixtures.
+The standalone approval_demo.py remains available as a training example.
