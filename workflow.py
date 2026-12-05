@@ -205,11 +205,12 @@ def llm_plan_node(state: InvestigationState) -> dict:
     }
 
 
-def build_workflow(checkpointer=None, interrupt_before=None, use_llm=False):
+def build_workflow(checkpointer=None, interrupt_before=None, use_llm=False, node_wrapper=None):
+    wrap = node_wrapper or (lambda name, function: function)
     builder = StateGraph(InvestigationState)
-    builder.add_node("planner", llm_plan_node if use_llm else plan_node)
-    builder.add_node("executor", execute_node)
-    builder.add_node("verifier", verify_node)
+    builder.add_node("planner", wrap("planner", llm_plan_node if use_llm else plan_node))
+    builder.add_node("executor", wrap("executor", execute_node))
+    builder.add_node("verifier", wrap("verifier", verify_node))
     builder.add_edge(START, "planner")
     builder.add_edge("planner", "executor")
     builder.add_edge("executor", "verifier")

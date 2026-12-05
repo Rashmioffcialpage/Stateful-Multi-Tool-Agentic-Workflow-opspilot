@@ -50,8 +50,24 @@ The verifier does not gather additional evidence. Dependency health is
 not checked. Before/after timing does not establish causation.
 
 Approval is a separate simulated rollback exercise, not integrated
-remediation. Langfuse, authentication, and production deployment are
-not implemented.
+remediation. Authentication and production deployment are not implemented.
 
 Docker stores checkpoints in the opspilot-data volume.
 docker compose down retains data; adding -v deletes it.
+
+## Langfuse tracing
+
+Verified locally with Langfuse SDK 5.3.0.
+
+The traced runner records an investigation root span with planner,
+executor, and verifier child spans, including the validated plan,
+execution trace, and structured result.
+
+Configure LANGFUSE_BASE_URL, LANGFUSE_PUBLIC_KEY, and
+LANGFUSE_SECRET_KEY in your local .env, then run:
+
+    python run_traced.py
+
+Keep the local mock API running on port 8010.
+This command calls Gemini and sends fictional investigation data
+to Langfuse. Token usage and cost tracking are not yet implemented.
