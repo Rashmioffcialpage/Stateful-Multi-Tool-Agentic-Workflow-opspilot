@@ -1,4 +1,4 @@
-# OpsPilot — Stateful Incident Investigation Agent
+# OpsPilot — Stateful Multi-Tool Agentic Workflow
 
 A local prototype using LangGraph, Gemini, Pydantic, SQLite,
 FastAPI, and Docker.
