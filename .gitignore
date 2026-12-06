@@ -8,3 +8,8 @@ data/*.db-*
 data/*.sqlite
 data/*.sqlite-*
 data/
+
+# Local development backups
+.DS_Store
+*.before_*.txt
+dashboard_before_*.txt
