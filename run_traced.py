@@ -7,6 +7,7 @@ from dotenv import load_dotenv
 from langfuse import get_client
 from langgraph.checkpoint.sqlite import SqliteSaver
 
+from tool_tracing import trace_tools
 from workflow import build_workflow
 
 ROOT = Path(__file__).resolve().parent
@@ -27,7 +28,8 @@ def main():
                 name=f"opspilot.{name}",
                 input={"service": state["service"]},
             ) as span:
-                output = function(state)
+                with trace_tools(client):
+                    output = function(state)
                 recorded = {}
                 for field in ("plan", "result", "trace", "errors"):
                     if field in output:

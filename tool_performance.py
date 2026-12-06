@@ -3,7 +3,7 @@ from time import perf_counter
 from recovery import call_with_retry
 
 
-def measure_tool(name, operation, records, trace, max_attempts=1):
+def _measure_tool(name, operation, records, trace, max_attempts=1):
     attempts = []
     started = perf_counter()
     status = "failed"
@@ -50,3 +50,17 @@ def measure_tool(name, operation, records, trace, max_attempts=1):
             "error_type": error_type,
             "attempts": attempts,
         })
+
+
+def measure_tool(name, operation, records, trace, max_attempts=1):
+    from tool_tracing import trace_tool_call
+
+    return trace_tool_call(
+        name,
+        operation,
+        records,
+        lambda traced_operation: _measure_tool(
+            name, traced_operation, records, trace,
+            max_attempts=max_attempts,
+        ),
+    )
