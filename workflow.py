@@ -13,6 +13,7 @@ from tools import get_deployments, query_metrics, search_runbooks
 
 class InvestigationState(TypedDict, total=False):
     service: str
+    tool_performance: list[dict[str, Any]]
     execution_settings: dict[str, Any]
     metric_snapshot: dict[str, Any]
     followup_attempts: int
@@ -46,38 +47,44 @@ def plan_node(state: InvestigationState) -> dict:
 
 
 def execute_node(state: InvestigationState) -> dict:
+    from tool_performance import measure_tool
+
     plan = InvestigationPlan.model_validate(state["plan"])
     observations = {}
     errors = []
     trace = list(state["trace"])
+    performance = list(state.get("tool_performance", []))
+
+    def read_metrics():
+        if state.get("metric_snapshot") is not None:
+            from snapshot_evidence import summarize_snapshot
+            return summarize_snapshot(
+                state["metric_snapshot"], plan.service
+            ).model_dump()
+        return query_metrics(plan.service).model_dump()
 
     for step in plan.steps:
         trace.append(f"tool:{step.tool}:started")
         try:
             if step.tool == "query_metrics":
-                if state.get("metric_snapshot") is not None:
-                    from snapshot_evidence import summarize_snapshot
-                    value = summarize_snapshot(
-                        state["metric_snapshot"], plan.service
-                    ).model_dump()
-                else:
-                    value = query_metrics(plan.service).model_dump()
+                operation = read_metrics
             elif step.tool == "get_deployments":
-                deployments = call_with_retry(
-                    lambda: get_deployments(plan.service),
-                    max_attempts=3,
-                    on_retry=lambda attempt, error: trace.append(
-                        f"tool:get_deployments:retry_after_attempt:{attempt}:"
-                        f"{type(error).__name__}"
-                    ),
-                )
-                value = [item.model_dump() for item in deployments]
+                operation = lambda: [
+                    item.model_dump()
+                    for item in get_deployments(plan.service)
+                ]
             else:
-                value = search_runbooks(
+                operation = lambda: search_runbooks(
                     f"{plan.service} deployment errors"
                 )
 
-            observations[step.tool] = value
+            observations[step.tool] = measure_tool(
+                step.tool,
+                operation,
+                performance,
+                trace,
+                max_attempts=3 if step.tool == "get_deployments" else 1,
+            )
             trace.append(f"tool:{step.tool}:succeeded")
         except Exception as error:
             errors.append(
@@ -89,6 +96,7 @@ def execute_node(state: InvestigationState) -> dict:
         "observations": observations,
         "errors": errors,
         "trace": trace,
+        "tool_performance": performance,
     }
 
 

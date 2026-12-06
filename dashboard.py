@@ -179,6 +179,31 @@ if thread_id:
         with st.expander("Execution trace", expanded=True):
             render_timeline(state.get("trace", []))
 
+        performance = state.get("tool_performance", [])
+        if performance:
+            st.subheader("Tool performance")
+            st.caption(
+                "Measured elapsed time includes retries and backoff. "
+                "This table covers tool calls, not planner or verifier time."
+            )
+            st.dataframe(
+                [
+                    {
+                        "Tool": item["tool"],
+                        "Status": item["status"],
+                        "Attempts": item["attempt_count"],
+                        "Retries": item["retry_count"],
+                        "Elapsed (ms)": item["elapsed_ms"],
+                        "Error": item.get("error_type") or "",
+                    }
+                    for item in performance
+                ],
+                use_container_width=True,
+                hide_index=True,
+            )
+            with st.expander("Individual attempt details"):
+                st.json(performance)
+
         with st.expander("Validated plan"):
             st.json(state.get("plan", {}))
 

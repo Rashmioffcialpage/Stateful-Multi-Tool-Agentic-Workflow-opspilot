@@ -3,6 +3,8 @@ from recovery import call_with_retry
 
 
 def dependency_followup_node(state):
+    from tool_performance import measure_tool
+
     attempts = state.get("followup_attempts", 0)
     if attempts >= 1:
         raise ValueError("Dependency follow-up budget exhausted.")
@@ -10,20 +12,20 @@ def dependency_followup_node(state):
     observations = dict(state["observations"])
     errors = list(state.get("errors", []))
     trace = list(state["trace"])
+    performance = list(state.get("tool_performance", []))
     trace.append("tool:get_dependency_health:started")
 
     try:
-        records = call_with_retry(
-            lambda: get_dependency_health(state["service"]),
+        observations["get_dependency_health"] = measure_tool(
+            "get_dependency_health",
+            lambda: [
+                record.model_dump(mode="json")
+                for record in get_dependency_health(state["service"])
+            ],
+            performance,
+            trace,
             max_attempts=3,
-            on_retry=lambda attempt, error: trace.append(
-                f"tool:get_dependency_health:retry_after_attempt:{attempt}:"
-                f"{type(error).__name__}"
-            ),
         )
-        observations["get_dependency_health"] = [
-            record.model_dump(mode="json") for record in records
-        ]
         trace.append("tool:get_dependency_health:succeeded")
     except Exception as error:
         errors.append(
@@ -35,5 +37,6 @@ def dependency_followup_node(state):
         "observations": observations,
         "errors": errors,
         "trace": trace,
+        "tool_performance": performance,
         "followup_attempts": attempts + 1,
     }
