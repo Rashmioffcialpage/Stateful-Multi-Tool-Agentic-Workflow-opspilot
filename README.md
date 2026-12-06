@@ -94,3 +94,27 @@ Or:
 The current checkout scenario still recommends gathering more evidence.
 Eligible rollback paths are covered using synthetic test fixtures.
 The standalone approval_demo.py remains available as a training example.
+
+## Local dashboard
+
+Install the dashboard dependencies:
+
+    python -m pip install -r requirements-dashboard.txt
+
+Start the Docker mock API:
+
+    docker compose up -d --wait mock-api
+
+Launch the dashboard against that API:
+
+    MOCK_SERVICE_URL=http://127.0.0.1:8011 python -m streamlit run dashboard.py --server.port 8503
+
+Open http://localhost:8503.
+
+The dashboard supports fixed or Gemini planning, optional bounded
+dependency follow-up, saved-thread loading, evidence inspection,
+execution traces, JSON download, and pending simulation decisions.
+
+The checkout scenario demonstrates escalation after one dependency
+follow-up. Dashboard investigations are not currently Langfuse-instrumented;
+use run_traced.py for traced investigations.

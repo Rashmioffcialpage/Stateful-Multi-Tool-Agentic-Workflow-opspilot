@@ -1,0 +1,157 @@
+from pathlib import Path
+from uuid import uuid4
+
+import streamlit as st
+from dotenv import load_dotenv
+from langgraph.checkpoint.sqlite import SqliteSaver
+from langgraph.types import Command
+
+from workflow import build_workflow
+
+ROOT = Path(__file__).resolve().parent
+load_dotenv(ROOT / ".env")
+DATABASE = ROOT / "data" / "checkpoints.sqlite"
+DATABASE.parent.mkdir(exist_ok=True)
+
+st.set_page_config(page_title="OpsPilot", page_icon="🧭", layout="wide")
+st.title("OpsPilot")
+st.caption("Stateful incident investigation · fictional operational data")
+
+with st.sidebar:
+    st.header("Investigation")
+    use_llm = st.checkbox("Use Gemini planner", value=False)
+    followup = st.checkbox("Allow dependency follow-up", value=True)
+    st.caption(
+        "Gemini uses your configured API key and may consume quota. "
+        "Without Gemini, the planner uses a fixed plan."
+    )
+    st.divider()
+    saved_thread = st.text_input("Open a saved thread")
+    if st.button("Load investigation") and saved_thread.strip():
+        st.session_state["thread_id"] = saved_thread.strip()
+
+with st.form("new_investigation"):
+    goal = st.text_area(
+        "What should OpsPilot investigate?",
+        value="Investigate checkout errors after the latest deployment.",
+        max_chars=2000,
+    )
+    st.caption("This prototype currently demonstrates the checkout service.")
+    submitted = st.form_submit_button(
+        "Start investigation", type="primary"
+    )
+
+if submitted:
+    if not goal.strip():
+        st.warning("Enter an investigation goal.")
+    else:
+        thread_id = f"dashboard-{uuid4()}"
+        st.session_state["thread_id"] = thread_id
+        try:
+            with st.spinner("Gathering and verifying evidence..."):
+                with SqliteSaver.from_conn_string(str(DATABASE)) as saver:
+                    graph = build_workflow(
+                        checkpointer=saver,
+                        use_llm=use_llm,
+                        enable_followup=followup,
+                    )
+                    graph.invoke(
+                        {"service": "checkout", "goal": goal.strip()},
+                        config={"configurable": {"thread_id": thread_id}},
+                    )
+        except Exception as error:
+            st.error(
+                f"Investigation stopped: {type(error).__name__}. "
+                "Check the mock API and local configuration."
+            )
+
+thread_id = st.session_state.get("thread_id")
+if thread_id:
+    st.caption(f"Thread: {thread_id}")
+    config = {"configurable": {"thread_id": thread_id}}
+
+    with SqliteSaver.from_conn_string(str(DATABASE)) as saver:
+        graph = build_workflow(checkpointer=saver)
+        snapshot = graph.get_state(config)
+        state = snapshot.values
+
+    if not state:
+        st.info("No saved investigation found for this thread.")
+    else:
+        result = state.get("result")
+        if result:
+            st.subheader("Investigation result")
+            st.info(result["summary"])
+
+            columns = st.columns(3)
+            columns[0].metric(
+                "Status", result["status"].replace("_", " ").title()
+            )
+            columns[1].metric(
+                "Recommendation",
+                result["recommended_action"].replace("_", " ").title(),
+            )
+            columns[2].metric(
+                "Follow-up rounds", state.get("followup_attempts", 0)
+            )
+
+            st.subheader("Evidence")
+            for item in result["evidence"]:
+                with st.container(border=True):
+                    st.caption(item["source"].replace("_", " ").title())
+                    st.write(item["finding"])
+
+            with st.expander("Limitations"):
+                for limitation in result["limitations"]:
+                    st.write("• " + limitation)
+
+        request = state.get("approval_request")
+        if snapshot.next == ("approval",) and request:
+            st.subheader("Operator review")
+            st.warning("Simulation only. No deployment will be changed.")
+            st.json(request)
+
+            left, right = st.columns(2)
+            decision = None
+            if left.button("Approve simulation", type="primary"):
+                decision = "approve"
+            if right.button("Reject simulation"):
+                decision = "reject"
+
+            if decision:
+                with SqliteSaver.from_conn_string(str(DATABASE)) as saver:
+                    graph = build_workflow(checkpointer=saver)
+                    current = graph.get_state(config)
+                    if current.next == ("approval",):
+                        graph.invoke(Command(resume=decision), config=config)
+                st.rerun()
+
+        if state.get("simulation_outcome"):
+            st.success(state["simulation_outcome"])
+
+        if snapshot.next and snapshot.next != ("approval",):
+            st.warning(
+                "This investigation is incomplete. "
+                "Use the CLI to inspect or resume it."
+            )
+
+        with st.expander("Execution trace", expanded=True):
+            for index, event in enumerate(state.get("trace", []), 1):
+                st.text(f"{index:02d}  {event}")
+
+        with st.expander("Validated plan"):
+            st.json(state.get("plan", {}))
+
+        import json
+        st.download_button(
+            "Download investigation",
+            data=json.dumps(state, indent=2, default=str),
+            file_name=f"{thread_id}.json",
+            mime="application/json",
+        )
+
+st.divider()
+st.caption(
+    "Historical fictional snapshots. Timing does not establish causation. "
+    "All rollback outcomes are simulations."
+)
