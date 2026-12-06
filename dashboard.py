@@ -92,7 +92,7 @@ if submitted:
 
 thread_id = st.session_state.get("thread_id")
 if thread_id:
-    st.caption(f"Thread: {thread_id}")
+    st.caption(f"Currently displayed thread: {thread_id}")
     config = {"configurable": {"thread_id": thread_id}}
 
     with SqliteSaver.from_conn_string(str(DATABASE)) as saver:

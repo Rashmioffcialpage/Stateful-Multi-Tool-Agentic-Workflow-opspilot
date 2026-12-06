@@ -8,6 +8,14 @@ from tools import DATABASE as METRICS_DATABASE
 
 def render_recent(database):
     st.subheader("Recent investigations")
+    active_thread = st.session_state.get("thread_id")
+    if active_thread:
+        st.caption("Currently displayed investigation")
+        st.code(active_thread, language=None)
+    st.caption(
+        "Selecting a history entry previews its details. "
+        "Click Open selected investigation to display it."
+    )
     entries = {}
     with SqliteSaver.from_conn_string(str(database)) as saver:
         for checkpoint in saver.list(None, limit=200):
@@ -27,7 +35,7 @@ def render_recent(database):
         return
 
     selected = st.selectbox(
-        "Saved investigation",
+        "Choose an investigation to open",
         options=list(entries),
         format_func=lambda thread: (
             f"{entries[thread]['service']} · "
