@@ -12,7 +12,7 @@ and local runbooks. Gemini chooses tool order and reasons.
 
 ## Verified results
 
-- 27 automated tests passed locally.
+- 39 automated tests passed locally.
 - 4/4 controlled trajectory scenarios passed.
 - Gemini investigations ran locally and inside Docker.
 - Saved investigations reloaded across processes and containers.
