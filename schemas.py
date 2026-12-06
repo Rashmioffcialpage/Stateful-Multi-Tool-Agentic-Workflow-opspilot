@@ -23,6 +23,7 @@ class InvestigationPlan(StrictModel):
 
 class Evidence(StrictModel):
     source: Literal[
+        "get_dependency_health",
         "query_metrics",
         "search_runbooks",
         "get_deployments",

@@ -16,6 +16,11 @@ def main():
     parser.add_argument("--pause-before-verifier", action="store_true")
     parser.add_argument("--llm", action="store_true")
     parser.add_argument(
+        "--followup",
+        action="store_true",
+        help="Allow one dependency-health follow-up after verification.",
+    )
+    parser.add_argument(
         "--goal",
         default="Investigate service errors and recent deployments.",
     )
@@ -37,6 +42,7 @@ def main():
         graph = build_workflow(
             checkpointer=saver,
             use_llm=args.llm,
+            enable_followup=args.followup,
             interrupt_before=(
                 ["verifier"] if args.pause_before_verifier else None
             ),

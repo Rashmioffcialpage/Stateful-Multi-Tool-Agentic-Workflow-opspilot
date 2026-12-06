@@ -32,3 +32,16 @@ def deployments(service: str = Query(min_length=1)):
         item for item in DEPLOYMENTS
         if item["service"] == service
     ]
+
+
+@app.get("/dependencies")
+def dependencies(service: str = Query(min_length=1)):
+    if service != "checkout":
+        return []
+    return [{
+        "service": "checkout",
+        "dependency": "payments",
+        "status": "degraded",
+        "observed_at": "2026-01-15T10:06:00Z",
+        "detail": "Fictional payment-provider timeout alert.",
+    }]
