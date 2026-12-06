@@ -1,3 +1,6 @@
+from metric_snapshots import capture_metrics
+from dashboard_live import render_recent, run_with_progress, render_metric_charts
+from dashboard_design import render_header, render_evidence, render_timeline
 from pathlib import Path
 from uuid import uuid4
 
@@ -14,11 +17,12 @@ DATABASE = ROOT / "data" / "checkpoints.sqlite"
 DATABASE.parent.mkdir(exist_ok=True)
 
 st.set_page_config(page_title="OpsPilot", page_icon="🧭", layout="wide")
-st.title("OpsPilot")
-st.caption("Stateful incident investigation · fictional operational data")
+render_header()
 
 with st.sidebar:
     st.header("Investigation")
+    render_recent(DATABASE)
+    st.divider()
     use_llm = st.checkbox("Use Gemini planner", value=False)
     followup = st.checkbox("Allow dependency follow-up", value=True)
     st.caption(
@@ -31,12 +35,28 @@ with st.sidebar:
         st.session_state["thread_id"] = saved_thread.strip()
 
 with st.form("new_investigation"):
+    scenario = st.selectbox(
+        "Incident scenario",
+        [
+            "Checkout · dependency investigation",
+            "Rollback rehearsal · operator approval",
+        ],
+    )
+    selected_service = (
+        "checkout-rehearsal"
+        if scenario.startswith("Rollback")
+        else "checkout"
+    )
+    st.caption(
+        "Both scenarios use fictional historical data. "
+        "Enable dependency follow-up for the complete scenario."
+    )
     goal = st.text_area(
         "What should OpsPilot investigate?",
         value="Investigate checkout errors after the latest deployment.",
         max_chars=2000,
     )
-    st.caption("This prototype currently demonstrates the checkout service.")
+    st.caption("Choose a scenario above; approval always remains simulated.")
     submitted = st.form_submit_button(
         "Start investigation", type="primary"
     )
@@ -55,9 +75,14 @@ if submitted:
                         use_llm=use_llm,
                         enable_followup=followup,
                     )
-                    graph.invoke(
-                        {"service": "checkout", "goal": goal.strip()},
-                        config={"configurable": {"thread_id": thread_id}},
+                    run_with_progress(
+                        graph,
+                        {
+                            "service": selected_service,
+                            "goal": goal.strip(),
+                            "metric_snapshot": capture_metrics(selected_service),
+                        },
+                        {"configurable": {"thread_id": thread_id}},
                     )
         except Exception as error:
             st.error(
@@ -78,6 +103,23 @@ if thread_id:
     if not state:
         st.info("No saved investigation found for this thread.")
     else:
+        with st.expander("Saved run details"):
+            settings = state.get("execution_settings")
+            if settings:
+                st.json(settings)
+            else:
+                st.caption("Older investigation: execution settings were not saved.")
+
+            snapshot_info = state.get("metric_snapshot")
+            if snapshot_info:
+                st.caption(
+                    "Metric snapshot captured: "
+                    + snapshot_info["captured_at"]
+                )
+                st.caption(
+                    f"Saved observations: {len(snapshot_info['rows'])}"
+                )
+
         result = state.get("result")
         if result:
             st.subheader("Investigation result")
@@ -95,11 +137,10 @@ if thread_id:
                 "Follow-up rounds", state.get("followup_attempts", 0)
             )
 
+            render_metric_charts(state)
             st.subheader("Evidence")
             for item in result["evidence"]:
-                with st.container(border=True):
-                    st.caption(item["source"].replace("_", " ").title())
-                    st.write(item["finding"])
+                render_evidence(item)
 
             with st.expander("Limitations"):
                 for limitation in result["limitations"]:
@@ -136,8 +177,7 @@ if thread_id:
             )
 
         with st.expander("Execution trace", expanded=True):
-            for index, event in enumerate(state.get("trace", []), 1):
-                st.text(f"{index:02d}  {event}")
+            render_timeline(state.get("trace", []))
 
         with st.expander("Validated plan"):
             st.json(state.get("plan", {}))

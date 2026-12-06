@@ -14,7 +14,7 @@ and local runbooks. Gemini chooses tool order and reasons.
 
 ## Verified results
 
-- 42 automated tests passed locally.
+- 53 automated tests passed locally.
 - 4/4 controlled trajectory scenarios passed.
 - Gemini investigations ran locally and inside Docker.
 - Saved investigations reloaded across processes and containers.
@@ -132,7 +132,7 @@ Planner, executor, verifier, dependency follow-up, and second verification.
 
 | Evaluation | Verified result |
 | --- | --- |
-| Automated tests | 42 passed locally |
+| Automated tests | 53 passed locally |
 | Original retry trajectory scenarios | 4/4 passed |
 | Evidence and approval workflow paths | 4/4 passed |
 | Live Gemini planner contract checks | 5/5 passed |
@@ -171,3 +171,20 @@ Use reject instead of approve to decline.
 The saved decision survives reopening the process.
 Approval records a simulation only; no deployment is changed.
 Policy eligibility does not establish root cause.
+
+## Reproducible dashboard investigations
+
+- Scenario selection supports checkout investigation and rollback rehearsal.
+- New dashboard runs save their metric observations.
+- Charts, metric summaries, and before/after verification use those same
+  observations instead of rereading changing metrics.
+- Planner mode and follow-up settings are saved before planning.
+- Resumed runs use their saved settings.
+- Older checkpoints remain readable; those without saved settings require
+  their original execution flags.
+
+Metric snapshots currently cover dashboard runs. Other evidence sources
+are not captured in a single atomic snapshot.
+
+The dashboard also provides node-completion progress, metric charts,
+recent-investigation selection, and saved run details.

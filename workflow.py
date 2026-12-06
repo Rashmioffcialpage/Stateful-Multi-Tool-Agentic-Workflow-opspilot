@@ -1,3 +1,4 @@
+from execution_settings import resolve_settings
 from followup import dependency_followup_node
 from recovery import call_with_retry
 import json
@@ -12,6 +13,8 @@ from tools import get_deployments, query_metrics, search_runbooks
 
 class InvestigationState(TypedDict, total=False):
     service: str
+    execution_settings: dict[str, Any]
+    metric_snapshot: dict[str, Any]
     followup_attempts: int
     approval_request: dict[str, Any] | None
     approval_decision: str
@@ -52,7 +55,13 @@ def execute_node(state: InvestigationState) -> dict:
         trace.append(f"tool:{step.tool}:started")
         try:
             if step.tool == "query_metrics":
-                value = query_metrics(plan.service).model_dump()
+                if state.get("metric_snapshot") is not None:
+                    from snapshot_evidence import summarize_snapshot
+                    value = summarize_snapshot(
+                        state["metric_snapshot"], plan.service
+                    ).model_dump()
+                else:
+                    value = query_metrics(plan.service).model_dump()
             elif step.tool == "get_deployments":
                 deployments = call_with_retry(
                     lambda: get_deployments(plan.service),
@@ -106,9 +115,16 @@ def verify_node(state: InvestigationState) -> dict:
                 active,
                 key=lambda item: parse_time(item["deployed_at"]),
             )
-            comparison = compare_deployment(
-                state["service"], latest["deployed_at"]
-            )
+            if state.get("metric_snapshot") is not None:
+                comparison = compare_deployment(
+                    state["service"],
+                    latest["deployed_at"],
+                    metric_snapshot=state["metric_snapshot"],
+                )
+            else:
+                comparison = compare_deployment(
+                    state["service"], latest["deployed_at"]
+                )
             observations["deployment_comparison"] = comparison.model_dump()
             evidence.append(Evidence(
                 source="get_deployments",
@@ -312,10 +328,22 @@ def approval_route(state: InvestigationState) -> str:
 def build_workflow(checkpointer=None, interrupt_before=None, use_llm=False, node_wrapper=None, enable_followup=False):
     wrap = node_wrapper or (lambda name, function: function)
     builder = StateGraph(InvestigationState)
-    builder.add_node("planner", wrap("planner", llm_plan_node if use_llm else plan_node))
+    def save_run_settings(state):
+        settings = resolve_settings(state, use_llm, enable_followup)
+        return {"execution_settings": settings.model_dump()}
+
+    def dispatch_planner(state):
+        settings = resolve_settings(state, use_llm, enable_followup)
+        if settings.planner == "gemini":
+            return llm_plan_node(state)
+        return plan_node(state)
+
+    builder.add_node("save_run_settings", save_run_settings)
+    builder.add_node("planner", wrap("planner", dispatch_planner))
     builder.add_node("executor", wrap("executor", execute_node))
     builder.add_node("verifier", wrap("verifier", verify_node))
-    builder.add_edge(START, "planner")
+    builder.add_edge(START, "save_run_settings")
+    builder.add_edge("save_run_settings", "planner")
     builder.add_edge("planner", "executor")
     builder.add_edge("executor", "verifier")
     builder.add_node("approval_gate", approval_gate_node)
@@ -325,7 +353,8 @@ def build_workflow(checkpointer=None, interrupt_before=None, use_llm=False, node
             state["result"]["status"] == "insufficient_evidence"
             and state["result"]["recommended_action"] == "gather_more_evidence"
         )
-        if enable_followup and needs_evidence and state.get("followup_attempts", 0) < 1:
+        settings = resolve_settings(state, use_llm, enable_followup)
+        if settings.enable_followup and needs_evidence and state.get("followup_attempts", 0) < 1:
             return "followup"
         return "approval_gate"
 

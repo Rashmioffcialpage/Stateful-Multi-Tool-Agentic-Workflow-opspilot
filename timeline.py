@@ -42,22 +42,28 @@ def summarize(rows: list[tuple[float, float]]) -> WindowMetrics:
 def compare_deployment(
     service: str,
     deployed_at: str,
+    *,
+    metric_snapshot=None,
 ) -> DeploymentComparison:
     cutoff = parse_time(deployed_at)
 
-    if not DATABASE.is_file():
-        raise FileNotFoundError("Run seed_data.py first.")
+    if metric_snapshot is not None:
+        from snapshot_evidence import snapshot_rows
+        rows = snapshot_rows(metric_snapshot, service)
+    else:
+        if not DATABASE.is_file():
+            raise FileNotFoundError("Run seed_data.py first.")
 
-    with sqlite3.connect(DATABASE) as connection:
-        rows = connection.execute(
-            """
-            SELECT observed_at, error_rate, latency_ms
-            FROM metrics
-            WHERE service = ?
-            ORDER BY observed_at
-            """,
-            (service,),
-        ).fetchall()
+        with sqlite3.connect(DATABASE) as connection:
+            rows = connection.execute(
+                """
+                SELECT observed_at, error_rate, latency_ms
+                FROM metrics
+                WHERE service = ?
+                ORDER BY observed_at
+                """,
+                (service,),
+            ).fetchall()
 
     before_rows = []
     after_rows = []
