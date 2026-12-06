@@ -210,6 +210,32 @@ def verify_node(state: InvestigationState) -> dict:
             "they do not establish root cause or current health."
         )
 
+
+    from rehearsal_policy import qualifies_for_rehearsal
+
+    if qualifies_for_rehearsal(
+        state["service"], observations, comparison, errors
+    ):
+        status = "recommendation_ready"
+        action = "request_rollback_approval"
+        summary = (
+            "The fictional mitigation policy conditions are met. "
+            "Request operator approval for a simulated rollback. "
+            "This does not establish deployment causation."
+        )
+        evidence.append(Evidence(
+            source="search_runbooks",
+            finding=(
+                "RB-REHEARSAL: sufficient window observations, error-rate "
+                "increase threshold met, expected versions present, and "
+                "the required payment dependency snapshot is healthy."
+            ),
+        ))
+        limitations.append(
+            "Approval eligibility follows a fictional rehearsal policy; "
+            "no production rollback or root-cause conclusion is authorized."
+        )
+
     result = InvestigationResult(
         service=state["service"],
         status=status,

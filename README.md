@@ -46,8 +46,7 @@ All operational data is fictional. Planning requires three fixed tools.
 Invalid plans receive one correction attempt. Deployment HTTP calls
 allow at most three attempts for temporary failures.
 
-The verifier does not gather additional evidence. Dependency health is
-not checked. Before/after timing does not establish causation.
+With --followup, the verifier requests one dependency-health check and verifies again. Before/after timing does not establish causation.
 
 Rollback approval is integrated into the investigation graph; execution remains simulated. Authentication and production deployment are not implemented.
 
@@ -91,8 +90,7 @@ Or:
 
     python decide_investigation.py reject --thread THREAD_ID
 
-The current checkout scenario still recommends gathering more evidence.
-Eligible rollback paths are covered using synthetic test fixtures.
+Checkout with --followup escalates after checking dependency evidence. The checkout-rehearsal scenario reaches approval through actual tools and the real verifier under an explicit fictional mitigation policy.
 The standalone approval_demo.py remains available as a training example.
 
 ## Local dashboard
@@ -127,3 +125,47 @@ use run_traced.py for traced investigations.
 ### Langfuse workflow trace
 Planner, executor, verifier, dependency follow-up, and second verification.
 ![OpsPilot Langfuse trace](screenshots/opspilot-trace.png)
+
+## Completion checks
+
+| Evaluation | Verified result |
+| --- | --- |
+| Automated tests before rehearsal additions | 39 passed |
+| Original retry trajectory scenarios | 4/4 passed |
+| Evidence and approval workflow paths | 4/4 passed |
+| Live Gemini planner contract checks | 5/5 passed |
+
+Three additional end-to-end rehearsal tests cover approval, rejection,
+and conflicting dependency evidence. Run the suite for the current total.
+
+Reports:
+- [Retry trajectories](reports/trajectory_evaluation.json)
+- [Evidence and approval paths](reports/workflow_paths.json)
+- [Live planner contract checks](reports/planner_evaluation.json)
+
+Offline workflow evaluation uses actual SQL queries, runbook search,
+validation, verification, and checkpoints. FastAPI runs in-process.
+
+The live planner evaluation checks validated outputs after up to one
+correction. It does not independently measure diagnostic quality,
+first-response accuracy, or general prompt-injection safety.
+Live Gemini evaluation is manual and is not run in CI.
+
+## Reachable approval rehearsal
+
+Seed the fictional data and start the Docker mock API before running:
+
+    MOCK_SERVICE_URL=http://127.0.0.1:8011 python run_investigation.py start --thread rehearsal-example-001 --service checkout-rehearsal --followup
+
+This scenario evaluates an explicit fictional mitigation policy:
+minimum metric-window sizes, an error-rate increase threshold,
+expected deployment versions, and a healthy dependency snapshot.
+
+If eligible, execution pauses for operator review:
+
+    python decide_investigation.py approve --thread rehearsal-example-001
+
+Use reject instead of approve to decline.
+The saved decision survives reopening the process.
+Approval records a simulation only; no deployment is changed.
+Policy eligibility does not establish root cause.

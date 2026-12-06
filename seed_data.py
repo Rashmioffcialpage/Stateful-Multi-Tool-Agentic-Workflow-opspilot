@@ -60,6 +60,33 @@ def main():
         },
     ]
 
+
+    # Dedicated fictional mitigation-policy rehearsal.
+    with sqlite3.connect(DATA / "incidents.db") as connection:
+        connection.executemany(
+            "INSERT OR REPLACE INTO metrics VALUES (?, ?, ?, ?)",
+            [
+                ("checkout-rehearsal", "2026-01-15T10:00:00Z", 0.01, 140),
+                ("checkout-rehearsal", "2026-01-15T10:01:00Z", 0.01, 145),
+                ("checkout-rehearsal", "2026-01-15T10:02:00Z", 0.01, 150),
+                ("checkout-rehearsal", "2026-01-15T10:05:00Z", 0.12, 820),
+                ("checkout-rehearsal", "2026-01-15T10:10:00Z", 0.18, 1100),
+                ("checkout-rehearsal", "2026-01-15T10:15:00Z", 0.15, 960),
+            ],
+        )
+    runbooks.append({
+        "id": "RB-REHEARSAL",
+        "title": "checkout-rehearsal deployment errors mitigation policy",
+        "content": json.dumps({
+            "service": "checkout-rehearsal",
+            "active_version": "v1.2.0",
+            "target_version": "v1.1.0",
+            "min_observations_per_window": 3,
+            "min_error_rate_increase": 0.10,
+            "simulation_only": True,
+        }),
+    })
+
     (DATA / "runbooks.json").write_text(
         json.dumps(runbooks, indent=2),
         encoding="utf-8",

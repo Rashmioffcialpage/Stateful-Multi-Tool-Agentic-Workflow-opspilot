@@ -27,3 +27,6 @@ jobs:
 
       - name: Evaluate controlled trajectories
         run: python evaluate_trajectories.py
+
+      - name: Evaluate evidence and approval paths
+        run: python evaluate_workflow_paths.py

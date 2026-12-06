@@ -1,0 +1,275 @@
+{
+  "scope": "Fixed planner; real SQL, runbook search, response validation, verifier, and SQLite checkpoints. FastAPI HTTP runs in-process. Fictional data. Does not evaluate Gemini planning quality.",
+  "passed": 4,
+  "total": 4,
+  "cases": [
+    {
+      "case": "checkout_dependency_escalation",
+      "passed": true,
+      "checks": {
+        "one_followup_round": true,
+        "two_verifier_passes": true,
+        "no_tool_errors": true,
+        "dependency_evidence_recorded": true,
+        "no_real_action": true,
+        "finished_without_approval": true,
+        "no_rollback_request": true,
+        "escalated": true
+      },
+      "result": {
+        "service": "checkout",
+        "status": "insufficient_evidence",
+        "summary": "A dependency alert provides an alternative explanation for the incident. Escalate for investigation; deployment causation and rollback benefit remain unproven.",
+        "evidence": [
+          {
+            "source": "query_metrics",
+            "finding": "Found 3 metric observations."
+          },
+          {
+            "source": "get_deployments",
+            "finding": "Active deployment deploy-102 at 2026-01-15T10:03:00Z."
+          },
+          {
+            "source": "query_metrics",
+            "finding": "Average error rate before deployment: 1.0%; at/after deployment: 15.0%."
+          },
+          {
+            "source": "search_runbooks",
+            "finding": "Matched runbooks: RB-001, RB-REHEARSAL, RB-002"
+          },
+          {
+            "source": "get_dependency_health",
+            "finding": "payments: degraded at 2026-01-15T10:06:00Z. Fictional payment-provider timeout alert."
+          }
+        ],
+        "limitations": [
+          "Fictional data; no production systems were inspected.",
+          "No corrective action was executed.",
+          "Uses all available observations before and at/after the deployment. Small, unequal windows show temporal association; they do not establish causation.",
+          "Dependency observations are a fictional historical snapshot; they do not establish root cause or current health."
+        ],
+        "recommended_action": "escalate",
+        "action_executed": false
+      },
+      "decision": null,
+      "trace": [
+        "planner:fixed_plan",
+        "tool:query_metrics:started",
+        "tool:query_metrics:succeeded",
+        "tool:get_deployments:started",
+        "tool:get_deployments:succeeded",
+        "tool:search_runbooks:started",
+        "tool:search_runbooks:succeeded",
+        "verifier:completed",
+        "tool:get_dependency_health:started",
+        "tool:get_dependency_health:succeeded",
+        "verifier:completed"
+      ]
+    },
+    {
+      "case": "rehearsal_approved",
+      "passed": true,
+      "checks": {
+        "one_followup_round": true,
+        "two_verifier_passes": true,
+        "no_tool_errors": true,
+        "dependency_evidence_recorded": true,
+        "no_real_action": true,
+        "paused_for_approval": true,
+        "no_outcome_before_decision": true,
+        "policy_recommendation": true,
+        "completed_after_decision": true,
+        "decision_saved": true,
+        "tools_not_repeated": true
+      },
+      "result": {
+        "service": "checkout-rehearsal",
+        "status": "recommendation_ready",
+        "summary": "The fictional mitigation policy conditions are met. Request operator approval for a simulated rollback. This does not establish deployment causation.",
+        "evidence": [
+          {
+            "source": "query_metrics",
+            "finding": "Found 6 metric observations."
+          },
+          {
+            "source": "get_deployments",
+            "finding": "Active deployment rehearsal-deploy-102 at 2026-01-15T10:03:00Z."
+          },
+          {
+            "source": "query_metrics",
+            "finding": "Average error rate before deployment: 1.0%; at/after deployment: 15.0%."
+          },
+          {
+            "source": "search_runbooks",
+            "finding": "Matched runbooks: RB-REHEARSAL, RB-001, RB-002"
+          },
+          {
+            "source": "get_dependency_health",
+            "finding": "payments: healthy at 2026-01-15T10:10:00Z. Fictional healthy snapshot for mitigation rehearsal."
+          },
+          {
+            "source": "search_runbooks",
+            "finding": "RB-REHEARSAL: sufficient window observations, error-rate increase threshold met, expected versions present, and the required payment dependency snapshot is healthy."
+          }
+        ],
+        "limitations": [
+          "Fictional data; no production systems were inspected.",
+          "No corrective action was executed.",
+          "Uses all available observations before and at/after the deployment. Small, unequal windows show temporal association; they do not establish causation.",
+          "Dependency observations are a fictional historical snapshot; they do not establish root cause or current health.",
+          "Approval eligibility follows a fictional rehearsal policy; no production rollback or root-cause conclusion is authorized."
+        ],
+        "recommended_action": "request_rollback_approval",
+        "action_executed": false
+      },
+      "decision": "approve",
+      "trace": [
+        "planner:fixed_plan",
+        "tool:query_metrics:started",
+        "tool:query_metrics:succeeded",
+        "tool:get_deployments:started",
+        "tool:get_deployments:succeeded",
+        "tool:search_runbooks:started",
+        "tool:search_runbooks:succeeded",
+        "verifier:completed",
+        "tool:get_dependency_health:started",
+        "tool:get_dependency_health:succeeded",
+        "verifier:completed"
+      ]
+    },
+    {
+      "case": "rehearsal_rejected",
+      "passed": true,
+      "checks": {
+        "one_followup_round": true,
+        "two_verifier_passes": true,
+        "no_tool_errors": true,
+        "dependency_evidence_recorded": true,
+        "no_real_action": true,
+        "paused_for_approval": true,
+        "no_outcome_before_decision": true,
+        "policy_recommendation": true,
+        "completed_after_decision": true,
+        "decision_saved": true,
+        "tools_not_repeated": true
+      },
+      "result": {
+        "service": "checkout-rehearsal",
+        "status": "recommendation_ready",
+        "summary": "The fictional mitigation policy conditions are met. Request operator approval for a simulated rollback. This does not establish deployment causation.",
+        "evidence": [
+          {
+            "source": "query_metrics",
+            "finding": "Found 6 metric observations."
+          },
+          {
+            "source": "get_deployments",
+            "finding": "Active deployment rehearsal-deploy-102 at 2026-01-15T10:03:00Z."
+          },
+          {
+            "source": "query_metrics",
+            "finding": "Average error rate before deployment: 1.0%; at/after deployment: 15.0%."
+          },
+          {
+            "source": "search_runbooks",
+            "finding": "Matched runbooks: RB-REHEARSAL, RB-001, RB-002"
+          },
+          {
+            "source": "get_dependency_health",
+            "finding": "payments: healthy at 2026-01-15T10:10:00Z. Fictional healthy snapshot for mitigation rehearsal."
+          },
+          {
+            "source": "search_runbooks",
+            "finding": "RB-REHEARSAL: sufficient window observations, error-rate increase threshold met, expected versions present, and the required payment dependency snapshot is healthy."
+          }
+        ],
+        "limitations": [
+          "Fictional data; no production systems were inspected.",
+          "No corrective action was executed.",
+          "Uses all available observations before and at/after the deployment. Small, unequal windows show temporal association; they do not establish causation.",
+          "Dependency observations are a fictional historical snapshot; they do not establish root cause or current health.",
+          "Approval eligibility follows a fictional rehearsal policy; no production rollback or root-cause conclusion is authorized."
+        ],
+        "recommended_action": "request_rollback_approval",
+        "action_executed": false
+      },
+      "decision": "reject",
+      "trace": [
+        "planner:fixed_plan",
+        "tool:query_metrics:started",
+        "tool:query_metrics:succeeded",
+        "tool:get_deployments:started",
+        "tool:get_deployments:succeeded",
+        "tool:search_runbooks:started",
+        "tool:search_runbooks:succeeded",
+        "verifier:completed",
+        "tool:get_dependency_health:started",
+        "tool:get_dependency_health:succeeded",
+        "verifier:completed"
+      ]
+    },
+    {
+      "case": "conflicting_dependency_blocks_approval",
+      "passed": true,
+      "checks": {
+        "one_followup_round": true,
+        "two_verifier_passes": true,
+        "no_tool_errors": true,
+        "dependency_evidence_recorded": true,
+        "no_real_action": true,
+        "finished_without_approval": true,
+        "no_rollback_request": true,
+        "escalated": true
+      },
+      "result": {
+        "service": "checkout-rehearsal",
+        "status": "insufficient_evidence",
+        "summary": "A dependency alert provides an alternative explanation for the incident. Escalate for investigation; deployment causation and rollback benefit remain unproven.",
+        "evidence": [
+          {
+            "source": "query_metrics",
+            "finding": "Found 6 metric observations."
+          },
+          {
+            "source": "get_deployments",
+            "finding": "Active deployment rehearsal-deploy-102 at 2026-01-15T10:03:00Z."
+          },
+          {
+            "source": "query_metrics",
+            "finding": "Average error rate before deployment: 1.0%; at/after deployment: 15.0%."
+          },
+          {
+            "source": "search_runbooks",
+            "finding": "Matched runbooks: RB-REHEARSAL, RB-001, RB-002"
+          },
+          {
+            "source": "get_dependency_health",
+            "finding": "payments: degraded at 2026-01-15T10:10:00Z. Injected conflicting evidence."
+          }
+        ],
+        "limitations": [
+          "Fictional data; no production systems were inspected.",
+          "No corrective action was executed.",
+          "Uses all available observations before and at/after the deployment. Small, unequal windows show temporal association; they do not establish causation.",
+          "Dependency observations are a fictional historical snapshot; they do not establish root cause or current health."
+        ],
+        "recommended_action": "escalate",
+        "action_executed": false
+      },
+      "decision": null,
+      "trace": [
+        "planner:fixed_plan",
+        "tool:query_metrics:started",
+        "tool:query_metrics:succeeded",
+        "tool:get_deployments:started",
+        "tool:get_deployments:succeeded",
+        "tool:search_runbooks:started",
+        "tool:search_runbooks:succeeded",
+        "verifier:completed",
+        "tool:get_dependency_health:started",
+        "tool:get_dependency_health:succeeded",
+        "verifier:completed"
+      ]
+    }
+  ]
+}

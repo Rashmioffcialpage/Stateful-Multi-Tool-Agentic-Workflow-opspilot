@@ -21,6 +21,15 @@ DEPLOYMENTS = [
 ]
 
 
+
+# Rehearsal deployment records remain separate from checkout.
+DEPLOYMENTS.extend([
+    {**item, "service": "checkout-rehearsal",
+     "deployment_id": "rehearsal-" + item["deployment_id"]}
+    for item in list(DEPLOYMENTS)
+    if item["service"] == "checkout"
+])
+
 @app.get("/health")
 def health():
     return {"status": "ok", "data": "fictional"}
@@ -36,6 +45,14 @@ def deployments(service: str = Query(min_length=1)):
 
 @app.get("/dependencies")
 def dependencies(service: str = Query(min_length=1)):
+    if service == "checkout-rehearsal":
+        return [{
+            "service": service,
+            "dependency": "payments",
+            "status": "healthy",
+            "observed_at": "2026-01-15T10:10:00Z",
+            "detail": "Fictional healthy snapshot for mitigation rehearsal.",
+        }]
     if service != "checkout":
         return []
     return [{
