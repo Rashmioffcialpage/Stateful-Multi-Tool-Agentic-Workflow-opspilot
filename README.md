@@ -118,3 +118,12 @@ execution traces, JSON download, and pending simulation decisions.
 The checkout scenario demonstrates escalation after one dependency
 follow-up. Dashboard investigations are not currently Langfuse-instrumented;
 use run_traced.py for traced investigations.
+
+## Demo screenshots
+
+### Investigation dashboard
+![OpsPilot investigation dashboard](screenshots/opspilot-dashboard.png)
+
+### Langfuse workflow trace
+Planner, executor, verifier, dependency follow-up, and second verification.
+![OpsPilot Langfuse trace](screenshots/opspilot-trace.png)
