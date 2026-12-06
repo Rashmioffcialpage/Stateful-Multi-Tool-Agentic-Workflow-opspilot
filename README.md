@@ -1,5 +1,7 @@
 # OpsPilot — Stateful Multi-Tool Agentic Workflow
 
+[![Tests](https://github.com/Rashmioffcialpage/Stateful-Multi-Tool-Agentic-Workflow-opspilot/actions/workflows/tests.yml/badge.svg)](https://github.com/Rashmioffcialpage/Stateful-Multi-Tool-Agentic-Workflow-opspilot/actions/workflows/tests.yml)
+
 A local prototype using LangGraph, Gemini, Pydantic, SQLite,
 FastAPI, and Docker.
 
@@ -12,7 +14,7 @@ and local runbooks. Gemini chooses tool order and reasons.
 
 ## Verified results
 
-- 39 automated tests passed locally.
+- 42 automated tests passed locally.
 - 4/4 controlled trajectory scenarios passed.
 - Gemini investigations ran locally and inside Docker.
 - Saved investigations reloaded across processes and containers.
@@ -130,7 +132,7 @@ Planner, executor, verifier, dependency follow-up, and second verification.
 
 | Evaluation | Verified result |
 | --- | --- |
-| Automated tests before rehearsal additions | 39 passed |
+| Automated tests | 42 passed locally |
 | Original retry trajectory scenarios | 4/4 passed |
 | Evidence and approval workflow paths | 4/4 passed |
 | Live Gemini planner contract checks | 5/5 passed |
