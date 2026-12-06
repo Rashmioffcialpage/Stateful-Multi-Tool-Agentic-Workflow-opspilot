@@ -46,6 +46,7 @@ def render_recent(database):
 
 def run_with_progress(graph, inputs, config):
     names = {
+        "save_run_settings": "Execution settings saved",
         "planner": "Plan validated",
         "executor": "Initial evidence collection finished",
         "verifier": "Evidence verified",
@@ -104,7 +105,7 @@ def render_metric_charts(state):
     st.caption(
         "Fictional historical replay · UTC timestamps · "
         "Chart observations were saved at investigation start. "
-        "The verifier performs its own metric read."
+        "Charts and verification use the same saved metric snapshot."
     )
     st.caption("Snapshot captured: " + snapshot["captured_at"])
     st.caption(
