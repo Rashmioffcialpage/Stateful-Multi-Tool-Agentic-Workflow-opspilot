@@ -188,3 +188,22 @@ are not captured in a single atomic snapshot.
 
 The dashboard also provides node-completion progress, metric charts,
 recent-investigation selection, and saved run details.
+
+## Tool-level tracing validation
+
+The local test suite passed **58 tests** after adding optional
+Langfuse tool and attempt spans.
+
+- Tool calls appear beneath executor and dependency follow-up spans.
+- Individual attempts appear beneath their tool span.
+- Tool outputs record status, attempt count, retry count, and elapsed time.
+- An offline test verifies temporary-failure recovery, nested retry spans,
+  and tracing context cleanup.
+- A Docker investigation was checked in Langfuse to confirm span nesting.
+
+Tracing is enabled by `run_traced.py`. Ordinary offline runs do not
+require a Langfuse connection. With tracing enabled, recorded tool
+elapsed times include span handling overhead.
+
+The demo uses fictional operational data. Rollback outcomes remain
+simulations.
